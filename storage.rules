@@ -1,13 +1,23 @@
 rules_version = '2';
+
+// Firestore と同じ許可条件（firestore.rules 参照）。audio/ と projects/ 配下すべてに適用。
 service firebase.storage {
   match /b/{bucket}/o {
-    // Split Editor
-    match /audio/{allPaths=**} {
-      allow read, write: if request.auth != null;
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && (
+          (request.auth.token.email.lower().matches('.*@englead[.]jp$')
+            && request.auth.token.firebase.sign_in_provider == 'google.com')
+          || (request.auth.token.kanafuri_email is string
+              && request.auth.token.kanafuri_email == request.auth.token.email.lower()
+              && request.auth.token.firebase.sign_in_provider == 'password'
+              && !request.auth.token.email.lower().matches('.*@englead[.]jp$'))
+        );
     }
-    // Kanafuri and all other existing paths
+
     match /{allPaths=**} {
-      allow read, write: if true;
+      allow read, write: if allowed();
     }
   }
 }
